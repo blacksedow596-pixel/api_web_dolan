@@ -8,7 +8,7 @@ import PesanError from '../../components/ui/PesanError.jsx';
 
 export default function ArenaSawahPage() {
   const { kodeRoom } = useParams();
-  const { data, memuat, error, ubahStatus } = useSesiArena(kodeRoom, true);
+  const { data, memuat, error, simpanProgres, ubahStatus } = useSesiArena(kodeRoom, true);
 
   if (memuat && !data) return <Memuat />;
   if (error) return <PesanError pesan={error} />;
@@ -18,7 +18,7 @@ export default function ArenaSawahPage() {
       <KepalaArena sesi={data.sesi} onUbahStatus={ubahStatus} />
       <div className="arena-panggung dengan-papan">
         <PapanSawah petak={data.petak} />
-        <PanelSoal soal={data.soal} />
+        <PanelSoal soal={data.soal} progres={data.progres} onUbahProgres={simpanProgres} />
       </div>
     </>
   );

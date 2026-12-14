@@ -6,7 +6,7 @@ import { pool } from '../src/config/db.js';
 import { hitungPoin } from '../src/utils/poin.js';
 
 const TABEL = [
-  'jawaban', 'latihan', 'petak_sawah', 'peserta_sesi', 'sesi',
+  'jawaban', 'latihan', 'petak_sawah', 'peserta_sesi', 'sesi_progres', 'sesi',
   'opsi', 'soal', 'kuis', 'siswa', 'kelas', 'smartboard', 'guru',
 ];
 

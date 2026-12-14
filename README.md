@@ -13,7 +13,15 @@ Butuh Node.js 20+ dan MySQL 8 / MariaDB (XAMPP).
 ```bash
 # 1. Database (MENGHAPUS tabel dolan yang sudah ada)
 cd api
+# macOS/Linux/Git Bash:
 mysql -u root -p < database/schema.sql
+# Windows PowerShell (XAMPP default install path):
+cmd /c ""C:\xampp\mysql\bin\mysql.exe" -u root -p < database\schema.sql"
+
+# Jika database dolan sudah ada, jalankan migrasi progres Arena yang aman (tidak menghapus data):
+mysql -u root -p dolan < database/migrations/001_sesi_progres.sql
+# Windows PowerShell (XAMPP):
+cmd /c ""C:\xampp\mysql\bin\mysql.exe" -u root -p dolan < database\migrations\001_sesi_progres.sql"
 
 # 2. API
 cp .env.example .env        # isi DB_USER, DB_PASS, DB_PORT, JWT_SECRET

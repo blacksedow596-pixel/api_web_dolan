@@ -98,6 +98,8 @@ Bila `waktuMs` tidak dikirim, jawaban benar bernilai 10.
 | GET | [`/sesi`](#get-sesi) | 🔒 | Daftar sesi |
 | GET | [`/sesi/:id`](#get-sesiid) | 🔒 | Detail sesi + peserta |
 | GET | [`/sesi/:id/soal`](#get-sesiidsoal) | 🔒 | Soal untuk smartboard |
+| GET | [`/sesi/:id/progres`](#get-sesiidprogres) | 🔒 | Soal aktif dan waktu mulai |
+| PUT | [`/sesi/:id/progres`](#put-sesiidprogres) | 🔒 | Perbarui soal aktif smartboard |
 | GET | [`/sesi/:id/petak`](#get-sesiidpetak) | 🔒 | Papan Rebut Sawah |
 | POST | [`/sesi`](#post-sesi) | 🔒 | Buat sesi |
 | PUT | [`/sesi/:id`](#put-sesiid) | 🔒 | Ubah sesi / status |
@@ -107,6 +109,7 @@ Bila `waktuMs` tidak dikirim, jawaban benar bernilai 10.
 | POST | [`/mobile/masuk`](#post-mobilemasuk) | – | Siswa masuk |
 | GET | [`/mobile/beranda`](#get-mobileberanda) | 🔑 | Beranda siswa |
 | POST | [`/mobile/sesi/gabung`](#post-mobilesesigabung) | 🔑 | Gabung sesi |
+| POST | [`/mobile/sesi/:id/jawab`](#post-mobilesesiidjawab) | 🔑 | Jawab soal sesi |
 | GET | [`/mobile/latihan`](#get-mobilelatihan) | 🔑 | Daftar kuis latihan |
 | POST | [`/mobile/latihan/:kuisId/mulai`](#post-mobilelatihankuisidmulai) | 🔑 | Mulai latihan |
 | POST | [`/mobile/latihan/percobaan/:id/jawab`](#post-mobilelatihanpercobaanidjawab) | 🔑 | Kirim jawaban |
@@ -573,6 +576,30 @@ Papan Rebut Sawah 5×5 (25 petak). Hanya untuk sesi `rebut_sawah`; papan dibuat 
 { "data": null, "pesan": "Sesi ini tidak memakai template Rebut Sawah" }
 ```
 
+### GET `/sesi/:id/progres` 🔒
+
+Mengambil soal aktif sesi beserta waktu mulai epoch dalam milidetik. `soalId: null`
+berarti smartboard belum memilih soal.
+
+```json
+{
+  "data": { "soalId": 34, "mulaiMs": 1797360000000, "jawabanDitampilkan": false, "serverNowMs": 1797360001200 },
+  "pesan": "OK"
+}
+```
+
+### PUT `/sesi/:id/progres` 🔒
+
+Dipanggil smartboard saat memilih soal, menampilkan, atau menyembunyikan jawaban.
+Waktu mulai diatur ulang saat soal aktif berubah; pembaruan status jawaban pada soal
+yang sama tidak mereset timer.
+
+```json
+{ "soalId": 34, "jawabanDitampilkan": false }
+```
+
+Respons berisi state progres yang tersimpan dengan bentuk sama seperti GET.
+
 ### POST `/sesi` 🔒
 
 | Field | Aturan |
@@ -720,6 +747,11 @@ Alur umum aplikasi mobile:
       { "id": 4, "nama": "Pemanasan Bab 3", "template": "speed_clash", "mode": "latihan",
         "kodeRoom": "482913", "mulaiAt": "2026-12-15 07:31:02", "kuisJudul": "Bab 3 · Barisan dan deret" }
     ],
+    "sesiTersedia": [
+      { "id": 4, "nama": "Pemanasan Bab 3", "template": "speed_clash", "mode": "latihan",
+        "status": "berlangsung", "kodeRoom": "482913", "jumlahSoal": 6,
+        "kuisJudul": "Bab 3 · Barisan dan deret" }
+    ],
     "statistik": { "jumlahJawaban": 12, "akurasi": 42, "latihanSelesai": 1, "sesiDiikuti": 1, "poinSesi": 16 },
     "latihanTerakhir": [
       { "percobaanId": 1, "kuisId": 1, "kuisJudul": "Bab 3 · Barisan dan deret", "skor": 60,
@@ -746,7 +778,10 @@ Hanya untuk sesi kelas siswa sendiri yang berstatus `terjadwal` atau `berlangsun
   "data": {
     "sesi": { "id": 1, "nama": "Pemanasan Bab 3", "template": "speed_clash", "mode": "latihan",
               "status": "terjadwal", "kodeRoom": "482913", "jumlahSoal": 6, "kuisJudul": "Bab 3 · Barisan dan deret" },
-    "peserta": { "tim": "A", "poin": 0 }
+    "peserta": { "tim": "A", "poin": 0 },
+    "soal": [],
+    "progres": null,
+    "serverNowMs": 1797360001200
   },
   "pesan": "Berhasil bergabung ke sesi"
 }
@@ -760,6 +795,51 @@ Hanya untuk sesi kelas siswa sendiri yang berstatus `terjadwal` atau `berlangsun
 // 409
 { "data": null, "pesan": "Sesi belum dibuka oleh guru" }
 { "data": null, "pesan": "Sesi sudah selesai" }
+```
+
+Jika sesi sudah `berlangsung`, `soal` berisi hingga `jumlahSoal` soal tanpa kunci
+jawaban atau pembahasan. Siswa yang bergabung saat sesi masih `terjadwal` harus
+mengirim ulang permintaan setelah guru memulai sesi. Saat berlangsung, `progres`
+berisi state soal aktif; untuk sesi terjadwal nilainya `null`.
+
+### GET `/mobile/sesi/:id/progres` 🔑
+
+Siswa harus sudah bergabung. Polling endpoint ini memberi tahu soal aktif dan
+waktu mulai yang sama dengan smartboard; `mulaiMs` adalah epoch dalam milidetik.
+
+```json
+{
+  "data": {
+    "sesiId": 1, "status": "berlangsung", "soalId": 34,
+    "mulaiMs": 1797360000000, "jawabanDitampilkan": false,
+    "serverNowMs": 1797360001200
+  },
+  "pesan": "OK"
+}
+```
+
+### POST `/mobile/sesi/:id/jawab` 🔑
+
+Siswa harus sudah bergabung ke sesi yang sedang berlangsung. Soal harus termasuk
+dalam jumlah soal yang dipilih guru dan sedang aktif di smartboard. Jawaban
+ditolak bila guru telah berpindah soal atau waktunya habis. Kunci dan pembahasan
+hanya dikirim setelah jawaban tersimpan. Setiap siswa hanya dapat menjawab satu
+kali untuk setiap soal.
+
+```json
+// pilihan ganda
+{ "soalId": 34, "opsiId": 122, "waktuMs": 8120, "yakin": "cukup" }
+
+// isian
+{ "soalId": 35, "isian": "Jakarta", "waktuMs": 9400 }
+
+// waktu habis
+{ "soalId": 36, "timeout": true, "waktuMs": 30000 }
+
+// 200
+{ "data": { "soalId": 34, "benar": true, "kunciHuruf": "B",
+            "kunciTeks": "Jawaban", "pembahasan": "...", "poin": 18 },
+  "pesan": "Jawaban sesi tersimpan" }
 ```
 
 ### GET `/mobile/latihan` 🔑

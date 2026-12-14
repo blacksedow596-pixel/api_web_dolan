@@ -1,4 +1,5 @@
 import * as Sesi from '../models/sesi.model.js';
+import * as SesiProgres from '../models/sesiProgres.model.js';
 import * as Kuis from '../models/kuis.model.js';
 import * as Kelas from '../models/kelas.model.js';
 import * as Soal from '../models/soal.model.js';
@@ -76,6 +77,35 @@ export async function soal(req, res) {
   const id = ambilId(req.params.id, 'ID sesi');
   const sesi = pastikanMilik(await Sesi.cariById(id), req.guru.id, 'Sesi');
   return ok(res, await Soal.daftarByKuis(sesi.kuisId, sesi.jumlahSoal));
+}
+
+export async function progres(req, res) {
+  const id = ambilId(req.params.id, 'ID sesi');
+  const sesi = pastikanMilik(await Sesi.cariById(id), req.guru.id, 'Sesi');
+  return ok(res, { ...await SesiProgres.cari(id), serverNowMs: Date.now() });
+}
+
+export async function ubahProgres(req, res) {
+  const id = ambilId(req.params.id, 'ID sesi');
+  const sesi = pastikanMilik(await Sesi.cariById(id), req.guru.id, 'Sesi');
+  if (sesi.status !== 'berlangsung') {
+    return gagal(res, 'Sesi harus berlangsung untuk mengubah soal aktif', 409);
+  }
+
+  const soalId = ambilId(req.body.soalId, 'ID soal');
+  if (typeof req.body.jawabanDitampilkan !== 'boolean') {
+    return gagal(res, 'jawabanDitampilkan harus berupa boolean', 400);
+  }
+  const soal = await Soal.daftarByKuis(sesi.kuisId, sesi.jumlahSoal);
+  if (!soal.some((item) => item.id === soalId)) {
+    return gagal(res, 'Soal tidak termasuk dalam sesi ini', 400);
+  }
+
+  return ok(
+    res,
+    { ...await SesiProgres.ubah(id, soalId, req.body.jawabanDitampilkan), serverNowMs: Date.now() },
+    'Progres sesi tersimpan'
+  );
 }
 
 export async function petak(req, res) {

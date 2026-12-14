@@ -1,5 +1,7 @@
 -- Skema database DOLAN, sesuai ERD-DOLAN.drawio.
--- Jalankan: mysql -u root -p < database/schema.sql
+-- Bash (macOS/Linux/Git Bash): mysql -u root -p < database/schema.sql
+-- Windows PowerShell (XAMPP default install path):
+-- cmd /c ""C:\xampp\mysql\bin\mysql.exe" -u root -p < database\schema.sql"
 -- Perhatian: menjalankan ulang file ini MENGHAPUS semua tabel dan datanya.
 
 CREATE DATABASE IF NOT EXISTS dolan CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -9,6 +11,7 @@ DROP TABLE IF EXISTS jawaban;
 DROP TABLE IF EXISTS latihan;
 DROP TABLE IF EXISTS petak_sawah;
 DROP TABLE IF EXISTS peserta_sesi;
+DROP TABLE IF EXISTS sesi_progres;
 DROP TABLE IF EXISTS sesi;
 DROP TABLE IF EXISTS opsi;
 DROP TABLE IF EXISTS soal;
@@ -109,6 +112,15 @@ CREATE TABLE sesi (
   FOREIGN KEY (guru_id) REFERENCES guru(id) ON DELETE CASCADE,
   FOREIGN KEY (kuis_id) REFERENCES kuis(id),
   FOREIGN KEY (kelas_id) REFERENCES kelas(id)
+);
+
+CREATE TABLE sesi_progres (
+  sesi_id INT PRIMARY KEY,
+  soal_id INT NOT NULL,
+  mulai_ms BIGINT UNSIGNED NOT NULL,
+  jawaban_ditampilkan BOOLEAN NOT NULL DEFAULT FALSE,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (sesi_id) REFERENCES sesi(id) ON DELETE CASCADE
 );
 
 CREATE TABLE peserta_sesi (

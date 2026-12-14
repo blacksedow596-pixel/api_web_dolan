@@ -17,7 +17,7 @@ const app = express();
 
 // CORS: di production hanya origin dari CORS_ORIGIN; saat pengembangan semua origin
 // diizinkan agar HP tim mobile di jaringan yang sama bisa memanggil API.
-const originDiizinkan = (process.env.CORS_ORIGIN || 'http://localhost:5173')
+const originDiizinkan = (process.env.CORS_ORIGIN || 'http://localhost:5173,http://localhost:2000')
   .split(',')
   .map((o) => o.trim());
 app.use(cors({ origin: process.env.NODE_ENV === 'production' ? originDiizinkan : true }));

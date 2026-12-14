@@ -10,6 +10,8 @@ router.get('/', tangkap(sesi.daftar));
 router.post('/', tangkap(sesi.buat));
 router.get('/:id', tangkap(sesi.detail));
 router.get('/:id/soal', tangkap(sesi.soal));
+router.get('/:id/progres', tangkap(sesi.progres));
+router.put('/:id/progres', tangkap(sesi.ubahProgres));
 router.get('/:id/petak', tangkap(sesi.petak));
 router.put('/:id', tangkap(sesi.ubah));
 router.post('/:id/duplikat', tangkap(sesi.duplikat));

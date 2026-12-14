@@ -47,11 +47,14 @@ export async function daftarByKuis(kuisId, batas = null) {
 
 // Untuk siswa: TANPA kunci dan pembahasan. Soal isian tidak mengirim opsi,
 // karena opsi soal isian berisi jawaban yang benar.
-export async function daftarUntukSiswa(kuisId) {
-  const [baris] = await pool.query(
-    'SELECT id, tipe, teks, bloom, durasi_detik FROM soal WHERE kuis_id = ? ORDER BY id',
-    [kuisId]
-  );
+export async function daftarUntukSiswa(kuisId, batas = null) {
+  let sql = 'SELECT id, tipe, teks, bloom, durasi_detik FROM soal WHERE kuis_id = ? ORDER BY id';
+  const params = [kuisId];
+  if (batas !== null) {
+    sql += ' LIMIT ?';
+    params.push(batas);
+  }
+  const [baris] = await pool.query(sql, params);
   const opsi = await ambilOpsi(baris.map((b) => b.id), false);
   return baris.map((b) => ({
     id: b.id,

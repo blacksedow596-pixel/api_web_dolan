@@ -54,6 +54,30 @@ export async function sesiBerlangsung(kelasId) {
   }));
 }
 
+export async function sesiTersedia(kelasId) {
+  const [baris] = await pool.query(
+    `SELECT s.id, s.nama, s.template, s.mode, s.status, s.kode_room, s.jumlah_soal,
+            s.mulai_at, s.jadwal, k.judul AS kuis_judul
+       FROM sesi s JOIN kuis k ON k.id = s.kuis_id
+      WHERE s.kelas_id = ? AND s.status IN ('berlangsung', 'terjadwal')
+      ORDER BY FIELD(s.status, 'berlangsung', 'terjadwal'), s.mulai_at DESC,
+               s.jadwal IS NULL, s.jadwal, s.id DESC`,
+    [kelasId]
+  );
+  return baris.map((b) => ({
+    id: b.id,
+    nama: b.nama,
+    template: b.template,
+    mode: b.mode,
+    status: b.status,
+    kodeRoom: b.kode_room,
+    jumlahSoal: b.jumlah_soal,
+    mulaiAt: b.mulai_at,
+    jadwal: b.jadwal,
+    kuisJudul: b.kuis_judul,
+  }));
+}
+
 export async function statistik(siswaId) {
   const [jawaban] = await pool.query(
     'SELECT COUNT(*) AS jumlah, COALESCE(SUM(benar), 0) AS benar FROM jawaban WHERE siswa_id = ?',
@@ -101,7 +125,7 @@ export async function latihanTerakhir(siswaId, batas = 3) {
 
 export async function cariSesiByKode(kodeRoom) {
   const [baris] = await pool.query(
-    `SELECT s.id, s.nama, s.kelas_id, s.template, s.mode, s.status, s.kode_room, s.jumlah_soal,
+    `SELECT s.id, s.nama, s.kuis_id, s.kelas_id, s.template, s.mode, s.status, s.kode_room, s.jumlah_soal,
             k.judul AS kuis_judul
        FROM sesi s JOIN kuis k ON k.id = s.kuis_id
       WHERE s.kode_room = ?`,
@@ -112,6 +136,31 @@ export async function cariSesiByKode(kodeRoom) {
   return {
     id: b.id,
     nama: b.nama,
+    kuisId: b.kuis_id,
+    kelasId: b.kelas_id,
+    template: b.template,
+    mode: b.mode,
+    status: b.status,
+    kodeRoom: b.kode_room,
+    jumlahSoal: b.jumlah_soal,
+    kuisJudul: b.kuis_judul,
+  };
+}
+
+export async function cariSesiById(id) {
+  const [baris] = await pool.query(
+    `SELECT s.id, s.nama, s.kuis_id, s.kelas_id, s.template, s.mode, s.status, s.kode_room, s.jumlah_soal,
+            k.judul AS kuis_judul
+       FROM sesi s JOIN kuis k ON k.id = s.kuis_id
+      WHERE s.id = ?`,
+    [id]
+  );
+  if (baris.length === 0) return null;
+  const b = baris[0];
+  return {
+    id: b.id,
+    nama: b.nama,
+    kuisId: b.kuis_id,
     kelasId: b.kelas_id,
     template: b.template,
     mode: b.mode,
@@ -134,6 +183,14 @@ export async function gabungSesi(sesiId, siswaId, tim) {
     [sesiId, siswaId]
   );
   return { tim: baris[0].tim, poin: baris[0].poin };
+}
+
+export async function terdaftarDiSesi(sesiId, siswaId) {
+  const [baris] = await pool.query(
+    'SELECT id FROM peserta_sesi WHERE sesi_id = ? AND siswa_id = ?',
+    [sesiId, siswaId]
+  );
+  return baris.length > 0;
 }
 
 // ---------- Latihan ----------
@@ -255,9 +312,66 @@ export async function jawabanLatihan(latihanId) {
   }));
 }
 
-export async function idSoalKuis(kuisId) {
-  const [baris] = await pool.query('SELECT id, bloom FROM soal WHERE kuis_id = ? ORDER BY id', [kuisId]);
+export async function idSoalKuis(kuisId, batas = null) {
+  let sql = 'SELECT id, bloom FROM soal WHERE kuis_id = ? ORDER BY id';
+  const params = [kuisId];
+  if (batas !== null) {
+    sql += ' LIMIT ?';
+    params.push(batas);
+  }
+  const [baris] = await pool.query(sql, params);
   return baris.map((b) => ({ id: b.id, bloom: b.bloom }));
+}
+
+export async function simpanJawabanSesi({
+  siswaId,
+  soalId,
+  opsiId,
+  sesiId,
+  isian,
+  benar,
+  waktuMs,
+  yakin,
+  poin,
+}) {
+  const koneksi = await pool.getConnection();
+  try {
+    await koneksi.beginTransaction();
+    const [peserta] = await koneksi.query(
+      'SELECT id FROM peserta_sesi WHERE sesi_id = ? AND siswa_id = ? FOR UPDATE',
+      [sesiId, siswaId]
+    );
+    if (peserta.length === 0) {
+      await koneksi.rollback();
+      return false;
+    }
+
+    const [jawaban] = await koneksi.query(
+      'SELECT id FROM jawaban WHERE sesi_id = ? AND siswa_id = ? AND soal_id = ?',
+      [sesiId, siswaId, soalId]
+    );
+    if (jawaban.length > 0) {
+      await koneksi.rollback();
+      return false;
+    }
+
+    await koneksi.query(
+      `INSERT INTO jawaban (siswa_id, soal_id, opsi_id, sesi_id, latihan_id, isian, benar, waktu_ms, yakin)
+       VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)`,
+      [siswaId, soalId, opsiId, sesiId, isian, benar, waktuMs, yakin]
+    );
+    await koneksi.query(
+      'UPDATE peserta_sesi SET poin = poin + ? WHERE sesi_id = ? AND siswa_id = ?',
+      [poin, sesiId, siswaId]
+    );
+    await koneksi.commit();
+    return true;
+  } catch (error) {
+    await koneksi.rollback();
+    throw error;
+  } finally {
+    koneksi.release();
+  }
 }
 
 export async function selesaikanLatihan(latihanId, skor) {

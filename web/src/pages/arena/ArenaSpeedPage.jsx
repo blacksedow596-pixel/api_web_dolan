@@ -7,7 +7,7 @@ import PesanError from '../../components/ui/PesanError.jsx';
 
 export default function ArenaSpeedPage() {
   const { kodeRoom } = useParams();
-  const { data, memuat, error, ubahStatus } = useSesiArena(kodeRoom);
+  const { data, memuat, error, simpanProgres, ubahStatus } = useSesiArena(kodeRoom);
 
   if (memuat && !data) return <Memuat />;
   if (error) return <PesanError pesan={error} />;
@@ -16,7 +16,7 @@ export default function ArenaSpeedPage() {
     <>
       <KepalaArena sesi={data.sesi} onUbahStatus={ubahStatus} />
       <div className="arena-panggung">
-        <PanelSoal soal={data.soal} />
+        <PanelSoal soal={data.soal} progres={data.progres} onUbahProgres={simpanProgres} />
       </div>
     </>
   );

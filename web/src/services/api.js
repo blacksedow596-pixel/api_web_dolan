@@ -44,6 +44,19 @@ async function minta(method, path, body) {
   return isi.data;
 }
 
+async function mintaProgres(method, path, body) {
+  const mulaiMs = Date.now();
+  const progres = await minta(method, path, body);
+  const selesaiMs = Date.now();
+  const waktuServer = Number(progres.serverNowMs);
+  return {
+    ...progres,
+    serverOffsetMs: Number.isFinite(waktuServer)
+      ? waktuServer - (mulaiMs + selesaiMs) / 2
+      : 0,
+  };
+}
+
 // Membaca data: dari API, atau dari dummy bila PAKAI_DUMMY = true.
 function baca(path, dataDummy) {
   if (PAKAI_DUMMY) return Promise.resolve(structuredClone(dataDummy));
@@ -104,6 +117,8 @@ export const daftarSesi = (status) =>
   baca(`/sesi${query({ status })}`, dummy.daftarSesi.filter((s) => !status || s.status === status));
 export const ambilSesi = (id) => baca(`/sesi/${id}`, dummy.daftarSesi.find((s) => s.id === Number(id)));
 export const ambilSoalSesi = (id) => baca(`/sesi/${id}/soal`, dummy.detailKuis(1).soal);
+export const ambilProgresSesi = (id) => mintaProgres('GET', `/sesi/${id}/progres`);
+export const ubahProgresSesi = (id, data) => mintaProgres('PUT', `/sesi/${id}/progres`, data);
 export const ambilPetakSesi = (id) => baca(`/sesi/${id}/petak`, dummy.petak);
 export const buatSesi = (data) => kirim('POST', '/sesi', data);
 export const ubahSesi = (id, data) => kirim('PUT', `/sesi/${id}`, data);
