@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+.DS_Store
+*.log
+
+# Dokumen PRD tidak ikut di-commit
+docs/PRD-DOLAN-WEB.md
+docs/CLAUDE.md

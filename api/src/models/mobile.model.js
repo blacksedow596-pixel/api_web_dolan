@@ -1,0 +1,297 @@
+import { pool } from '../config/db.js';
+
+function siswaKeJson(baris) {
+  return {
+    id: baris.id,
+    nama: baris.nama,
+    nis: baris.nis,
+    kelasId: baris.kelas_id,
+    kelas: baris.kelas_nama,
+    tim: baris.tim_default,
+  };
+}
+
+const SISWA_DENGAN_KELAS = `SELECT sw.*, kl.nama AS kelas_nama, kl.guru_id
+  FROM siswa sw JOIN kelas kl ON kl.id = sw.kelas_id`;
+
+export async function cariUntukMasuk(kodeKelas, nis) {
+  const [baris] = await pool.query(
+    `${SISWA_DENGAN_KELAS} WHERE kl.kode_gabung = ? AND sw.nis = ?`,
+    [kodeKelas, nis]
+  );
+  return baris.length ? siswaKeJson(baris[0]) : null;
+}
+
+export async function catatLogin(siswaId) {
+  await pool.query('UPDATE siswa SET login_terakhir = NOW() WHERE id = ?', [siswaId]);
+}
+
+// Mengembalikan siswa + guruId pemilik kelasnya (untuk menentukan kuis yang boleh diakses).
+export async function cariSiswa(siswaId) {
+  const [baris] = await pool.query(`${SISWA_DENGAN_KELAS} WHERE sw.id = ?`, [siswaId]);
+  if (baris.length === 0) return null;
+  return { ...siswaKeJson(baris[0]), guruId: baris[0].guru_id };
+}
+
+// ---------- Beranda ----------
+
+export async function sesiBerlangsung(kelasId) {
+  const [baris] = await pool.query(
+    `SELECT s.id, s.nama, s.template, s.mode, s.kode_room, s.mulai_at, k.judul AS kuis_judul
+       FROM sesi s JOIN kuis k ON k.id = s.kuis_id
+      WHERE s.kelas_id = ? AND s.status = 'berlangsung'
+      ORDER BY s.mulai_at DESC`,
+    [kelasId]
+  );
+  return baris.map((b) => ({
+    id: b.id,
+    nama: b.nama,
+    template: b.template,
+    mode: b.mode,
+    kodeRoom: b.kode_room,
+    mulaiAt: b.mulai_at,
+    kuisJudul: b.kuis_judul,
+  }));
+}
+
+export async function statistik(siswaId) {
+  const [jawaban] = await pool.query(
+    'SELECT COUNT(*) AS jumlah, COALESCE(SUM(benar), 0) AS benar FROM jawaban WHERE siswa_id = ?',
+    [siswaId]
+  );
+  const [latihan] = await pool.query(
+    'SELECT COUNT(*) AS jumlah FROM latihan WHERE siswa_id = ? AND selesai_at IS NOT NULL',
+    [siswaId]
+  );
+  const [sesi] = await pool.query(
+    'SELECT COUNT(*) AS jumlah, COALESCE(SUM(poin), 0) AS poin FROM peserta_sesi WHERE siswa_id = ?',
+    [siswaId]
+  );
+  const jumlah = Number(jawaban[0].jumlah);
+  const benar = Number(jawaban[0].benar);
+  return {
+    jumlahJawaban: jumlah,
+    akurasi: jumlah === 0 ? 0 : Math.round((benar / jumlah) * 100),
+    latihanSelesai: Number(latihan[0].jumlah),
+    sesiDiikuti: Number(sesi[0].jumlah),
+    poinSesi: Number(sesi[0].poin),
+  };
+}
+
+export async function latihanTerakhir(siswaId, batas = 3) {
+  const [baris] = await pool.query(
+    `SELECT l.id, l.kuis_id, k.judul, l.skor, l.mulai_at, l.selesai_at
+       FROM latihan l JOIN kuis k ON k.id = l.kuis_id
+      WHERE l.siswa_id = ?
+      ORDER BY l.mulai_at DESC, l.id DESC
+      LIMIT ?`,
+    [siswaId, batas]
+  );
+  return baris.map((b) => ({
+    percobaanId: b.id,
+    kuisId: b.kuis_id,
+    kuisJudul: b.judul,
+    skor: b.skor,
+    mulaiAt: b.mulai_at,
+    selesaiAt: b.selesai_at,
+  }));
+}
+
+// ---------- Sesi ----------
+
+export async function cariSesiByKode(kodeRoom) {
+  const [baris] = await pool.query(
+    `SELECT s.id, s.nama, s.kelas_id, s.template, s.mode, s.status, s.kode_room, s.jumlah_soal,
+            k.judul AS kuis_judul
+       FROM sesi s JOIN kuis k ON k.id = s.kuis_id
+      WHERE s.kode_room = ?`,
+    [kodeRoom]
+  );
+  if (baris.length === 0) return null;
+  const b = baris[0];
+  return {
+    id: b.id,
+    nama: b.nama,
+    kelasId: b.kelas_id,
+    template: b.template,
+    mode: b.mode,
+    status: b.status,
+    kodeRoom: b.kode_room,
+    jumlahSoal: b.jumlah_soal,
+    kuisJudul: b.kuis_judul,
+  };
+}
+
+// Bergabung dua kali tidak membuat baris ganda (UNIQUE sesi_id + siswa_id).
+export async function gabungSesi(sesiId, siswaId, tim) {
+  await pool.query(
+    `INSERT INTO peserta_sesi (sesi_id, siswa_id, tim) VALUES (?, ?, ?)
+     ON DUPLICATE KEY UPDATE sesi_id = sesi_id`,
+    [sesiId, siswaId, tim]
+  );
+  const [baris] = await pool.query(
+    'SELECT tim, poin FROM peserta_sesi WHERE sesi_id = ? AND siswa_id = ?',
+    [sesiId, siswaId]
+  );
+  return { tim: baris[0].tim, poin: baris[0].poin };
+}
+
+// ---------- Latihan ----------
+
+// Kuis boleh dipakai latihan bila: milik guru kelas siswa, berstatus siap, dan
+// kelas_sasaran kosong / sama dengan nama kelas / awalan tingkat ("XI" cocok untuk "XI IPA 2").
+const SYARAT_KUIS_SISWA = `k.guru_id = ? AND k.status = 'siap'
+  AND (k.kelas_sasaran IS NULL OR k.kelas_sasaran = '' OR k.kelas_sasaran = ?
+       OR ? LIKE CONCAT(k.kelas_sasaran, ' %'))`;
+
+export async function daftarKuisLatihan(siswa) {
+  const [baris] = await pool.query(
+    `SELECT k.id, k.judul, k.mapel, k.bab, k.kelas_sasaran, COUNT(s.id) AS jumlah_soal,
+            (SELECT l.skor FROM latihan l
+              WHERE l.kuis_id = k.id AND l.siswa_id = ? AND l.selesai_at IS NOT NULL
+              ORDER BY l.selesai_at DESC LIMIT 1) AS skor_terakhir
+       FROM kuis k JOIN soal s ON s.kuis_id = k.id
+      WHERE ${SYARAT_KUIS_SISWA}
+      GROUP BY k.id
+      ORDER BY k.created_at DESC, k.id DESC`,
+    [siswa.id, siswa.guruId, siswa.kelas, siswa.kelas]
+  );
+  return baris.map((b) => ({
+    id: b.id,
+    judul: b.judul,
+    mapel: b.mapel,
+    bab: b.bab,
+    kelasSasaran: b.kelas_sasaran,
+    jumlahSoal: Number(b.jumlah_soal),
+    skorTerakhir: b.skor_terakhir,
+  }));
+}
+
+export async function kuisBolehDiakses(kuisId, siswa) {
+  const [baris] = await pool.query(
+    `SELECT k.id, k.judul FROM kuis k WHERE k.id = ? AND ${SYARAT_KUIS_SISWA}`,
+    [kuisId, siswa.guruId, siswa.kelas, siswa.kelas]
+  );
+  return baris.length ? baris[0] : null;
+}
+
+export async function buatLatihan(siswaId, kuisId) {
+  const [hasil] = await pool.query(
+    'INSERT INTO latihan (siswa_id, kuis_id) VALUES (?, ?)',
+    [siswaId, kuisId]
+  );
+  return hasil.insertId;
+}
+
+export async function cariLatihan(id) {
+  const [baris] = await pool.query(
+    `SELECT l.*, k.judul AS kuis_judul FROM latihan l JOIN kuis k ON k.id = l.kuis_id WHERE l.id = ?`,
+    [id]
+  );
+  if (baris.length === 0) return null;
+  const b = baris[0];
+  return {
+    id: b.id,
+    siswaId: b.siswa_id,
+    kuisId: b.kuis_id,
+    kuisJudul: b.kuis_judul,
+    skor: b.skor,
+    mulaiAt: b.mulai_at,
+    selesaiAt: b.selesai_at,
+  };
+}
+
+// Soal + semua opsi (dengan kunci) untuk MEMERIKSA jawaban di server. Tidak dikirim ke klien.
+export async function soalUntukDiperiksa(soalId, kuisId) {
+  const [soal] = await pool.query(
+    'SELECT id, tipe, durasi_detik, pembahasan FROM soal WHERE id = ? AND kuis_id = ?',
+    [soalId, kuisId]
+  );
+  if (soal.length === 0) return null;
+  const [opsi] = await pool.query(
+    'SELECT id, huruf, teks, is_kunci FROM opsi WHERE soal_id = ? ORDER BY huruf',
+    [soalId]
+  );
+  return {
+    id: soal[0].id,
+    tipe: soal[0].tipe,
+    durasiDetik: soal[0].durasi_detik,
+    pembahasan: soal[0].pembahasan,
+    opsi: opsi.map((o) => ({ id: o.id, huruf: o.huruf, teks: o.teks, kunci: Boolean(o.is_kunci) })),
+  };
+}
+
+export async function sudahDijawab(latihanId, soalId) {
+  const [baris] = await pool.query(
+    'SELECT id FROM jawaban WHERE latihan_id = ? AND soal_id = ?',
+    [latihanId, soalId]
+  );
+  return baris.length > 0;
+}
+
+// Jawaban latihan: sesi_id selalu NULL (jawaban berasal dari sesi ATAU latihan).
+export async function simpanJawabanLatihan({ siswaId, soalId, opsiId, latihanId, isian, benar, waktuMs, yakin }) {
+  await pool.query(
+    `INSERT INTO jawaban (siswa_id, soal_id, opsi_id, sesi_id, latihan_id, isian, benar, waktu_ms, yakin)
+     VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?)`,
+    [siswaId, soalId, opsiId, latihanId, isian, benar, waktuMs, yakin]
+  );
+}
+
+// Semua jawaban satu percobaan beserta data soal yang dibutuhkan untuk menghitung skor.
+export async function jawabanLatihan(latihanId) {
+  const [baris] = await pool.query(
+    `SELECT j.soal_id, j.benar, j.waktu_ms, s.bloom, s.durasi_detik
+       FROM jawaban j JOIN soal s ON s.id = j.soal_id
+      WHERE j.latihan_id = ?`,
+    [latihanId]
+  );
+  return baris.map((b) => ({
+    soalId: b.soal_id,
+    benar: Boolean(b.benar),
+    waktuMs: b.waktu_ms,
+    bloom: b.bloom,
+    durasiDetik: b.durasi_detik,
+  }));
+}
+
+export async function idSoalKuis(kuisId) {
+  const [baris] = await pool.query('SELECT id, bloom FROM soal WHERE kuis_id = ? ORDER BY id', [kuisId]);
+  return baris.map((b) => ({ id: b.id, bloom: b.bloom }));
+}
+
+export async function selesaikanLatihan(latihanId, skor) {
+  await pool.query(
+    'UPDATE latihan SET skor = ?, selesai_at = COALESCE(selesai_at, NOW()) WHERE id = ?',
+    [skor, latihanId]
+  );
+}
+
+// ---------- Peringkat ----------
+
+// Semua jawaban siswa satu kelas dalam N hari terakhir. Poin dihitung di controller
+// dengan rumus yang sama seperti saat menjawab (utils/poin.js).
+export async function jawabanKelasSejak(kelasId, hari) {
+  const [baris] = await pool.query(
+    `SELECT j.siswa_id, j.benar, j.waktu_ms, so.durasi_detik
+       FROM jawaban j
+       JOIN siswa sw ON sw.id = j.siswa_id
+       JOIN soal so ON so.id = j.soal_id
+      WHERE sw.kelas_id = ? AND j.created_at >= NOW() - INTERVAL ? DAY`,
+    [kelasId, hari]
+  );
+  return baris.map((b) => ({
+    siswaId: b.siswa_id,
+    benar: Boolean(b.benar),
+    waktuMs: b.waktu_ms,
+    durasiDetik: b.durasi_detik,
+  }));
+}
+
+export async function siswaSekelas(kelasId) {
+  const [baris] = await pool.query(
+    'SELECT id, nama, tim_default FROM siswa WHERE kelas_id = ? ORDER BY nama',
+    [kelasId]
+  );
+  return baris.map((b) => ({ id: b.id, nama: b.nama, tim: b.tim_default }));
+}

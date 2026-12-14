@@ -1,0 +1,133 @@
+import { pool } from '../config/db.js';
+
+const KOLOM = `s.*, k.judul AS kuis_judul, kl.nama AS kelas_nama,
+  (SELECT COUNT(*) FROM peserta_sesi p WHERE p.sesi_id = s.id) AS jumlah_peserta`;
+const DARI = `FROM sesi s
+  JOIN kuis k ON k.id = s.kuis_id
+  JOIN kelas kl ON kl.id = s.kelas_id`;
+
+function keJson(baris) {
+  return {
+    id: baris.id,
+    nama: baris.nama,
+    kuisId: baris.kuis_id,
+    kuisJudul: baris.kuis_judul,
+    kelasId: baris.kelas_id,
+    kelasNama: baris.kelas_nama,
+    template: baris.template,
+    mode: baris.mode,
+    jumlahSoal: baris.jumlah_soal,
+    kodeRoom: baris.kode_room,
+    status: baris.status,
+    jadwal: baris.jadwal,
+    mulaiAt: baris.mulai_at,
+    selesaiAt: baris.selesai_at,
+    jumlahPeserta: Number(baris.jumlah_peserta),
+  };
+}
+
+export async function daftar(guruId, { status, kodeRoom }) {
+  let sql = `SELECT ${KOLOM} ${DARI} WHERE s.guru_id = ?`;
+  const params = [guruId];
+  if (status) {
+    sql += ' AND s.status = ?';
+    params.push(status);
+  }
+  if (kodeRoom) {
+    sql += ' AND s.kode_room = ?';
+    params.push(kodeRoom);
+  }
+  sql += ` ORDER BY FIELD(s.status, 'berlangsung', 'terjadwal', 'draf', 'selesai'),
+                    s.jadwal IS NULL, s.jadwal, s.id DESC`;
+  const [baris] = await pool.query(sql, params);
+  return baris.map(keJson);
+}
+
+export async function cariById(id) {
+  const [baris] = await pool.query(`SELECT ${KOLOM} ${DARI} WHERE s.id = ?`, [id]);
+  if (baris.length === 0) return null;
+  return { ...keJson(baris[0]), guruId: baris[0].guru_id };
+}
+
+export async function buat(guruId, data, kodeRoom) {
+  const [hasil] = await pool.query(
+    `INSERT INTO sesi (guru_id, kuis_id, kelas_id, nama, template, mode, jumlah_soal, kode_room, status, jadwal)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [guruId, data.kuisId, data.kelasId, data.nama, data.template, data.mode,
+      data.jumlahSoal, kodeRoom, data.status, data.jadwal]
+  );
+  return hasil.insertId;
+}
+
+// catatMulai / catatSelesai = true bila status baru saja berubah, agar waktunya dicatat.
+export async function ubah(id, guruId, data, { catatMulai, catatSelesai }) {
+  await pool.query(
+    `UPDATE sesi
+        SET kuis_id = ?, kelas_id = ?, nama = ?, template = ?, mode = ?, jumlah_soal = ?,
+            status = ?, jadwal = ?,
+            mulai_at = IF(?, NOW(), mulai_at),
+            selesai_at = IF(?, NOW(), selesai_at)
+      WHERE id = ? AND guru_id = ?`,
+    [data.kuisId, data.kelasId, data.nama, data.template, data.mode, data.jumlahSoal,
+      data.status, data.jadwal, catatMulai, catatSelesai, id, guruId]
+  );
+}
+
+export async function hapus(id, guruId) {
+  await pool.query('DELETE FROM sesi WHERE id = ? AND guru_id = ?', [id, guruId]);
+}
+
+// Dipakai sebelum menghapus kuis/kelas: sesi memakai foreign key tanpa CASCADE.
+export async function hitungPemakaian(kolom, id) {
+  const kolomBoleh = { kuis: 'kuis_id', kelas: 'kelas_id' };
+  const [baris] = await pool.query(
+    `SELECT COUNT(*) AS total, COALESCE(SUM(status = 'berlangsung'), 0) AS berlangsung
+       FROM sesi WHERE ${kolomBoleh[kolom]} = ?`,
+    [id]
+  );
+  return { total: Number(baris[0].total), berlangsung: Number(baris[0].berlangsung) };
+}
+
+// Papan Rebut Sawah 5×5 dengan nilai petak acak.
+export async function buatPetak(sesiId) {
+  const pilihanNilai = [10, 10, 20, 20, 30, 50];
+  const nilai = [];
+  for (let baris = 1; baris <= 5; baris++) {
+    for (let kolom = 1; kolom <= 5; kolom++) {
+      const acak = pilihanNilai[Math.floor(Math.random() * pilihanNilai.length)];
+      nilai.push([sesiId, baris, kolom, acak]);
+    }
+  }
+  await pool.query('INSERT INTO petak_sawah (sesi_id, baris, kolom, nilai) VALUES ?', [nilai]);
+}
+
+export async function ambilPetak(sesiId) {
+  const [baris] = await pool.query(
+    'SELECT id, baris, kolom, nilai, tim_pemilik FROM petak_sawah WHERE sesi_id = ? ORDER BY baris, kolom',
+    [sesiId]
+  );
+  return baris.map((b) => ({
+    id: b.id,
+    baris: b.baris,
+    kolom: b.kolom,
+    nilai: b.nilai,
+    timPemilik: b.tim_pemilik,
+  }));
+}
+
+export async function ambilPeserta(sesiId) {
+  const [baris] = await pool.query(
+    `SELECT p.siswa_id, s.nama, p.tim, p.poin, p.tereliminasi
+       FROM peserta_sesi p JOIN siswa s ON s.id = p.siswa_id
+      WHERE p.sesi_id = ?
+      ORDER BY p.poin DESC, s.nama`,
+    [sesiId]
+  );
+  return baris.map((b) => ({
+    siswaId: b.siswa_id,
+    nama: b.nama,
+    tim: b.tim,
+    poin: b.poin,
+    tereliminasi: Boolean(b.tereliminasi),
+  }));
+}

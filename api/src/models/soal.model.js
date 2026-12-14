@@ -1,0 +1,130 @@
+import { pool } from '../config/db.js';
+
+function soalKeJson(baris) {
+  return {
+    id: baris.id,
+    kuisId: baris.kuis_id,
+    tipe: baris.tipe,
+    teks: baris.teks,
+    bloom: baris.bloom,
+    kesulitan: baris.kesulitan,
+    durasiDetik: baris.durasi_detik,
+    pembahasan: baris.pembahasan,
+    createdAt: baris.created_at,
+  };
+}
+
+// Ambil opsi untuk beberapa soal sekaligus. Hasil: Map soalId -> [opsi].
+// denganKunci = false dipakai untuk endpoint siswa agar kunci tidak bocor.
+async function ambilOpsi(soalIds, denganKunci) {
+  const peta = new Map();
+  if (soalIds.length === 0) return peta;
+  const [baris] = await pool.query(
+    'SELECT id, soal_id, huruf, teks, is_kunci FROM opsi WHERE soal_id IN (?) ORDER BY huruf',
+    [soalIds]
+  );
+  for (const b of baris) {
+    const opsi = { id: b.id, huruf: b.huruf, teks: b.teks };
+    if (denganKunci) opsi.kunci = Boolean(b.is_kunci);
+    if (!peta.has(b.soal_id)) peta.set(b.soal_id, []);
+    peta.get(b.soal_id).push(opsi);
+  }
+  return peta;
+}
+
+// Untuk guru dan smartboard: lengkap dengan kunci dan pembahasan.
+export async function daftarByKuis(kuisId, batas = null) {
+  let sql = 'SELECT * FROM soal WHERE kuis_id = ? ORDER BY id';
+  const params = [kuisId];
+  if (batas) {
+    sql += ' LIMIT ?';
+    params.push(batas);
+  }
+  const [baris] = await pool.query(sql, params);
+  const opsi = await ambilOpsi(baris.map((b) => b.id), true);
+  return baris.map((b) => ({ ...soalKeJson(b), opsi: opsi.get(b.id) || [] }));
+}
+
+// Untuk siswa: TANPA kunci dan pembahasan. Soal isian tidak mengirim opsi,
+// karena opsi soal isian berisi jawaban yang benar.
+export async function daftarUntukSiswa(kuisId) {
+  const [baris] = await pool.query(
+    'SELECT id, tipe, teks, bloom, durasi_detik FROM soal WHERE kuis_id = ? ORDER BY id',
+    [kuisId]
+  );
+  const opsi = await ambilOpsi(baris.map((b) => b.id), false);
+  return baris.map((b) => ({
+    id: b.id,
+    tipe: b.tipe,
+    teks: b.teks,
+    bloom: b.bloom,
+    durasiDetik: b.durasi_detik,
+    opsi: b.tipe === 'isian' ? [] : opsi.get(b.id) || [],
+  }));
+}
+
+export async function cariById(id) {
+  const [baris] = await pool.query(
+    'SELECT s.*, k.guru_id FROM soal s JOIN kuis k ON k.id = s.kuis_id WHERE s.id = ?',
+    [id]
+  );
+  if (baris.length === 0) return null;
+  const opsi = await ambilOpsi([id], true);
+  return { ...soalKeJson(baris[0]), guruId: baris[0].guru_id, opsi: opsi.get(id) || [] };
+}
+
+async function simpanOpsi(koneksi, soalId, daftarOpsi) {
+  const nilai = daftarOpsi.map((o) => [soalId, o.huruf, o.teks, o.kunci]);
+  await koneksi.query('INSERT INTO opsi (soal_id, huruf, teks, is_kunci) VALUES ?', [nilai]);
+}
+
+// Soal dan opsinya disimpan dalam satu transaksi: semua tersimpan atau tidak sama sekali.
+export async function buat(kuisId, data) {
+  const koneksi = await pool.getConnection();
+  try {
+    await koneksi.beginTransaction();
+    const [hasil] = await koneksi.query(
+      `INSERT INTO soal (kuis_id, tipe, teks, bloom, kesulitan, durasi_detik, pembahasan)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [kuisId, data.tipe, data.teks, data.bloom, data.kesulitan, data.durasiDetik, data.pembahasan]
+    );
+    await simpanOpsi(koneksi, hasil.insertId, data.opsi);
+    await koneksi.commit();
+    return hasil.insertId;
+  } catch (err) {
+    await koneksi.rollback();
+    throw err;
+  } finally {
+    koneksi.release();
+  }
+}
+
+// Ubah soal lalu ganti semua opsinya.
+export async function ubah(id, guruId, kuisId, data) {
+  const koneksi = await pool.getConnection();
+  try {
+    await koneksi.beginTransaction();
+    await koneksi.query(
+      `UPDATE soal s JOIN kuis k ON k.id = s.kuis_id
+          SET s.kuis_id = ?, s.tipe = ?, s.teks = ?, s.bloom = ?, s.kesulitan = ?,
+              s.durasi_detik = ?, s.pembahasan = ?
+        WHERE s.id = ? AND k.guru_id = ?`,
+      [kuisId, data.tipe, data.teks, data.bloom, data.kesulitan, data.durasiDetik, data.pembahasan, id, guruId]
+    );
+    await koneksi.query('DELETE FROM opsi WHERE soal_id = ?', [id]);
+    await simpanOpsi(koneksi, id, data.opsi);
+    await koneksi.commit();
+  } catch (err) {
+    await koneksi.rollback();
+    throw err;
+  } finally {
+    koneksi.release();
+  }
+}
+
+export async function hapus(id, guruId) {
+  await pool.query(
+    'DELETE s FROM soal s JOIN kuis k ON k.id = s.kuis_id WHERE s.id = ? AND k.guru_id = ?',
+    [id, guruId]
+  );
+}

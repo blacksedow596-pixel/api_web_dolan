@@ -1,0 +1,164 @@
+import * as Sesi from '../models/sesi.model.js';
+import * as Kuis from '../models/kuis.model.js';
+import * as Kelas from '../models/kelas.model.js';
+import * as Soal from '../models/soal.model.js';
+import { ok, gagal } from '../utils/respon.js';
+import { pastikanMilik } from '../utils/milik.js';
+import { GalatHttp } from '../utils/GalatHttp.js';
+import { ambilId, teks, tanggalWaktu } from '../utils/validasi.js';
+import { buatKodeRoom } from '../utils/kode.js';
+
+const STATUS = ['draf', 'terjadwal', 'berlangsung', 'selesai'];
+const TEMPLATE = ['speed_clash', 'rebut_sawah'];
+const MODE = ['latihan', 'arena'];
+
+// Periksa data sesi lengkap, termasuk kepemilikan kuis dan kelas.
+// Melempar GalatHttp bila tidak valid; mengembalikan data yang sudah dirapikan.
+async function validasiSesi(data, guruId) {
+  const nama = teks(data.nama);
+  if (!nama) throw new GalatHttp(400, 'Nama sesi wajib diisi');
+  if (nama.length > 100) throw new GalatHttp(400, 'Nama sesi maksimal 100 karakter');
+  if (!TEMPLATE.includes(data.template)) throw new GalatHttp(400, 'Template harus speed_clash atau rebut_sawah');
+  if (!MODE.includes(data.mode)) throw new GalatHttp(400, 'Mode harus latihan atau arena');
+  if (!STATUS.includes(data.status)) throw new GalatHttp(400, 'Status sesi tidak valid');
+
+  const kelasId = ambilId(data.kelasId, 'Kelas');
+  pastikanMilik(await Kelas.cariById(kelasId), guruId, 'Kelas');
+
+  const kuisId = ambilId(data.kuisId, 'Kuis');
+  const kuis = pastikanMilik(await Kuis.cariById(kuisId), guruId, 'Kuis');
+  if (kuis.jumlahSoal === 0) {
+    throw new GalatHttp(400, 'Kuis ini belum punya soal, tambahkan soal terlebih dahulu');
+  }
+
+  const jumlahSoal = Number(data.jumlahSoal ?? kuis.jumlahSoal);
+  if (!Number.isInteger(jumlahSoal) || jumlahSoal < 1) {
+    throw new GalatHttp(400, 'Jumlah soal harus bilangan bulat minimal 1');
+  }
+  if (jumlahSoal > kuis.jumlahSoal) {
+    throw new GalatHttp(400, `Kuis ini hanya memiliki ${kuis.jumlahSoal} soal`);
+  }
+
+  return {
+    nama,
+    kuisId,
+    kelasId,
+    template: data.template,
+    mode: data.mode,
+    jumlahSoal,
+    status: data.status,
+    jadwal: tanggalWaktu(data.jadwal),
+  };
+}
+
+function tanpaGuruId(sesi) {
+  const { guruId, ...sisa } = sesi;
+  return sisa;
+}
+
+export async function daftar(req, res) {
+  const { status, kodeRoom } = req.query;
+  if (status && !STATUS.includes(status)) {
+    return gagal(res, 'Filter status harus draf, terjadwal, berlangsung, atau selesai', 400);
+  }
+  return ok(res, await Sesi.daftar(req.guru.id, { status, kodeRoom }));
+}
+
+export async function detail(req, res) {
+  const id = ambilId(req.params.id, 'ID sesi');
+  const sesi = pastikanMilik(await Sesi.cariById(id), req.guru.id, 'Sesi');
+  const peserta = await Sesi.ambilPeserta(id);
+  return ok(res, { ...tanpaGuruId(sesi), peserta });
+}
+
+// Untuk smartboard: soal lengkap dengan kunci dan pembahasan, sebanyak jumlah_soal sesi.
+export async function soal(req, res) {
+  const id = ambilId(req.params.id, 'ID sesi');
+  const sesi = pastikanMilik(await Sesi.cariById(id), req.guru.id, 'Sesi');
+  return ok(res, await Soal.daftarByKuis(sesi.kuisId, sesi.jumlahSoal));
+}
+
+export async function petak(req, res) {
+  const id = ambilId(req.params.id, 'ID sesi');
+  const sesi = pastikanMilik(await Sesi.cariById(id), req.guru.id, 'Sesi');
+  if (sesi.template !== 'rebut_sawah') {
+    return gagal(res, 'Sesi ini tidak memakai template Rebut Sawah', 400);
+  }
+  return ok(res, await Sesi.ambilPetak(id));
+}
+
+export async function buat(req, res) {
+  const status = req.body.status ?? 'draf';
+  if (!['draf', 'terjadwal'].includes(status)) {
+    return gagal(res, 'Sesi baru hanya bisa disimpan sebagai draf atau terjadwal', 400);
+  }
+  const nilai = await validasiSesi(
+    { mode: 'latihan', ...req.body, status },
+    req.guru.id
+  );
+
+  const kodeRoom = await buatKodeRoom();
+  const id = await Sesi.buat(req.guru.id, nilai, kodeRoom);
+  if (nilai.template === 'rebut_sawah') await Sesi.buatPetak(id);
+
+  return ok(res, tanpaGuruId(await Sesi.cariById(id)), 'Sesi dibuat', 201);
+}
+
+// Body boleh berisi sebagian field saja, misalnya { "status": "berlangsung" }.
+export async function ubah(req, res) {
+  const id = ambilId(req.params.id, 'ID sesi');
+  const lama = pastikanMilik(await Sesi.cariById(id), req.guru.id, 'Sesi');
+
+  const gabungan = {
+    nama: lama.nama,
+    kuisId: lama.kuisId,
+    kelasId: lama.kelasId,
+    template: lama.template,
+    mode: lama.mode,
+    jumlahSoal: lama.jumlahSoal,
+    status: lama.status,
+    jadwal: lama.jadwal,
+    ...req.body,
+  };
+  const nilai = await validasiSesi(gabungan, req.guru.id);
+
+  await Sesi.ubah(id, req.guru.id, nilai, {
+    catatMulai: nilai.status === 'berlangsung' && lama.status !== 'berlangsung',
+    catatSelesai: nilai.status === 'selesai' && lama.status !== 'selesai',
+  });
+
+  const petakSudahAda = (await Sesi.ambilPetak(id)).length > 0;
+  if (nilai.template === 'rebut_sawah' && !petakSudahAda) await Sesi.buatPetak(id);
+
+  return ok(res, tanpaGuruId(await Sesi.cariById(id)), 'Sesi tersimpan');
+}
+
+export async function duplikat(req, res) {
+  const id = ambilId(req.params.id, 'ID sesi');
+  const lama = pastikanMilik(await Sesi.cariById(id), req.guru.id, 'Sesi');
+
+  const nilai = await validasiSesi(
+    {
+      ...lama,
+      nama: `${lama.nama} (salinan)`.slice(0, 100),
+      status: 'draf',
+      jadwal: null,
+    },
+    req.guru.id
+  );
+  const kodeRoom = await buatKodeRoom();
+  const idBaru = await Sesi.buat(req.guru.id, nilai, kodeRoom);
+  if (nilai.template === 'rebut_sawah') await Sesi.buatPetak(idBaru);
+
+  return ok(res, tanpaGuruId(await Sesi.cariById(idBaru)), 'Sesi digandakan sebagai draf', 201);
+}
+
+export async function hapus(req, res) {
+  const id = ambilId(req.params.id, 'ID sesi');
+  const sesi = pastikanMilik(await Sesi.cariById(id), req.guru.id, 'Sesi');
+  if (sesi.status === 'berlangsung') {
+    return gagal(res, 'Sesi yang sedang berlangsung tidak bisa dihapus. Selesaikan dulu.', 409);
+  }
+  await Sesi.hapus(id, req.guru.id);
+  return ok(res, null, 'Sesi dihapus');
+}

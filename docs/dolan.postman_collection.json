@@ -1,0 +1,2339 @@
+{
+  "info": {
+    "name": "DOLAN API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Koleksi semua endpoint DOLAN. Jalankan folder secara berurutan (Runner) agar token dan ID terisi otomatis. Dokumentasi lengkap: docs/API.md.\n\nSebelum mulai: jalankan `npm run seed` di folder api. Ubah variabel baseUrl bila mencoba dari HP (mis. http://192.168.1.10:3000/api)."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{tokenGuru}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000/api"
+    },
+    {
+      "key": "tokenGuru",
+      "value": ""
+    },
+    {
+      "key": "tokenSiswa",
+      "value": ""
+    },
+    {
+      "key": "kuisId",
+      "value": "1"
+    },
+    {
+      "key": "soalId",
+      "value": ""
+    },
+    {
+      "key": "kelasId",
+      "value": "1"
+    },
+    {
+      "key": "kelasBaruId",
+      "value": ""
+    },
+    {
+      "key": "siswaId",
+      "value": ""
+    },
+    {
+      "key": "sesiId",
+      "value": ""
+    },
+    {
+      "key": "sesiDuplikatId",
+      "value": ""
+    },
+    {
+      "key": "kuisLatihanId",
+      "value": "1"
+    },
+    {
+      "key": "percobaanId",
+      "value": ""
+    },
+    {
+      "key": "soalLatihanId",
+      "value": ""
+    },
+    {
+      "key": "opsiLatihanId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Umum",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1. Auth guru",
+      "item": [
+        {
+          "name": "Login guru",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"guru@dolan.test\",\n  \"kataSandi\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "if (r.data) pm.collectionVariables.set('tokenGuru', r.data.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login salah (401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"guru@dolan.test\",\n  \"kataSandi\": \"salah\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Profil saya",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/saya",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "saya"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ubah profil",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/profil",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "profil"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Guru Demo\",\n  \"email\": \"guru@dolan.test\",\n  \"mapel\": \"Matematika\",\n  \"sekolah\": \"SMA Nusantara\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ganti kata sandi (lama salah → 400)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/kata-sandi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "kata-sandi"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kataSandiLama\": \"salah\",\n  \"kataSandiBaru\": \"kataSandiBaru123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tanpa token (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/kuis",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kuis"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Dashboard",
+      "item": [
+        {
+          "name": "Ringkasan beranda",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Kuis",
+      "item": [
+        {
+          "name": "Daftar kuis",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/kuis",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kuis"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buat kuis",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/kuis",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kuis"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"judul\": \"Bab 4 · Logaritma\",\n  \"mapel\": \"Matematika\",\n  \"bab\": \"Bab 4\",\n  \"kelasSasaran\": \"X\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "if (r.data) pm.collectionVariables.set('kuisId', r.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Detail kuis",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/kuis/{{kuisId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kuis",
+                "{{kuisId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ubah kuis",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/kuis/{{kuisId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kuis",
+                "{{kuisId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"judul\": \"Bab 4 · Logaritma dasar\",\n  \"mapel\": \"Matematika\",\n  \"bab\": \"Bab 4\",\n  \"kelasSasaran\": \"X\",\n  \"status\": \"draf\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Soal",
+      "item": [
+        {
+          "name": "Buat soal pilihan ganda",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/soal",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "soal"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kuisId\": {{kuisId}},\n  \"tipe\": \"pilihan_ganda\",\n  \"teks\": \"Suku ke-7 dari barisan 3, 7, 11, … adalah?\",\n  \"bloom\": \"C3\",\n  \"kesulitan\": \"sedang\",\n  \"durasiDetik\": 30,\n  \"pembahasan\": \"U7 = 3 + 6 × 4 = 27\",\n  \"opsi\": [\n    {\n      \"huruf\": \"A\",\n      \"teks\": \"23\",\n      \"kunci\": false\n    },\n    {\n      \"huruf\": \"B\",\n      \"teks\": \"27\",\n      \"kunci\": true\n    },\n    {\n      \"huruf\": \"C\",\n      \"teks\": \"31\",\n      \"kunci\": false\n    },\n    {\n      \"huruf\": \"D\",\n      \"teks\": \"28\",\n      \"kunci\": false\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "if (r.data) pm.collectionVariables.set('soalId', r.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buat soal isian",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/soal",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "soal"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kuisId\": {{kuisId}},\n  \"tipe\": \"isian\",\n  \"teks\": \"Nilai dari ²log 8 adalah…\",\n  \"bloom\": \"C3\",\n  \"durasiDetik\": 30,\n  \"opsi\": [\n    {\n      \"teks\": \"3\"\n    },\n    {\n      \"teks\": \"tiga\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validasi: dua kunci (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/soal",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "soal"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kuisId\": {{kuisId}},\n  \"tipe\": \"pilihan_ganda\",\n  \"teks\": \"Suku ke-7 dari barisan 3, 7, 11, … adalah?\",\n  \"bloom\": \"C3\",\n  \"kesulitan\": \"sedang\",\n  \"durasiDetik\": 30,\n  \"pembahasan\": \"U7 = 3 + 6 × 4 = 27\",\n  \"opsi\": [\n    {\n      \"huruf\": \"A\",\n      \"teks\": \"23\",\n      \"kunci\": true\n    },\n    {\n      \"huruf\": \"B\",\n      \"teks\": \"27\",\n      \"kunci\": true\n    },\n    {\n      \"huruf\": \"C\",\n      \"teks\": \"31\",\n      \"kunci\": true\n    },\n    {\n      \"huruf\": \"D\",\n      \"teks\": \"28\",\n      \"kunci\": true\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validasi: durasi 3 detik (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/soal",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "soal"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kuisId\": {{kuisId}},\n  \"tipe\": \"pilihan_ganda\",\n  \"teks\": \"Suku ke-7 dari barisan 3, 7, 11, … adalah?\",\n  \"bloom\": \"C3\",\n  \"kesulitan\": \"sedang\",\n  \"durasiDetik\": 3,\n  \"pembahasan\": \"U7 = 3 + 6 × 4 = 27\",\n  \"opsi\": [\n    {\n      \"huruf\": \"A\",\n      \"teks\": \"23\",\n      \"kunci\": false\n    },\n    {\n      \"huruf\": \"B\",\n      \"teks\": \"27\",\n      \"kunci\": true\n    },\n    {\n      \"huruf\": \"C\",\n      \"teks\": \"31\",\n      \"kunci\": false\n    },\n    {\n      \"huruf\": \"D\",\n      \"teks\": \"28\",\n      \"kunci\": false\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validasi: teks kosong (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/soal",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "soal"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kuisId\": {{kuisId}},\n  \"tipe\": \"pilihan_ganda\",\n  \"teks\": \"\",\n  \"bloom\": \"C3\",\n  \"kesulitan\": \"sedang\",\n  \"durasiDetik\": 30,\n  \"pembahasan\": \"U7 = 3 + 6 × 4 = 27\",\n  \"opsi\": [\n    {\n      \"huruf\": \"A\",\n      \"teks\": \"23\",\n      \"kunci\": false\n    },\n    {\n      \"huruf\": \"B\",\n      \"teks\": \"27\",\n      \"kunci\": true\n    },\n    {\n      \"huruf\": \"C\",\n      \"teks\": \"31\",\n      \"kunci\": false\n    },\n    {\n      \"huruf\": \"D\",\n      \"teks\": \"28\",\n      \"kunci\": false\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Detail soal",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/soal/{{soalId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "soal",
+                "{{soalId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ubah soal jadi benar/salah",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/soal/{{soalId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "soal",
+                "{{soalId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipe\": \"benar_salah\",\n  \"teks\": \"²log 8 = 3\",\n  \"bloom\": \"C2\",\n  \"kesulitan\": \"mudah\",\n  \"durasiDetik\": 20,\n  \"opsi\": [\n    {\n      \"teks\": \"Benar\",\n      \"kunci\": true\n    },\n    {\n      \"teks\": \"Salah\",\n      \"kunci\": false\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tandai kuis siap",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/kuis/{{kuisId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kuis",
+                "{{kuisId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"judul\": \"Bab 4 · Logaritma dasar\",\n  \"mapel\": \"Matematika\",\n  \"bab\": \"Bab 4\",\n  \"kelasSasaran\": \"X\",\n  \"status\": \"siap\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Kelas & siswa",
+      "item": [
+        {
+          "name": "Daftar kelas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/kelas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kelas"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buat kelas",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/kelas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kelas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"XI IPS 1\",\n  \"tahunAjaran\": \"2026/2027\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "if (r.data) pm.collectionVariables.set('kelasBaruId', r.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ubah kelas",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/kelas/{{kelasBaruId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kelas",
+                "{{kelasBaruId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"XI IPS 2\",\n  \"tahunAjaran\": \"2026/2027\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Daftar siswa",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/kelas/{{kelasId}}/siswa",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kelas",
+                "{{kelasId}}",
+                "siswa"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tambah siswa",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/kelas/{{kelasBaruId}}/siswa",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kelas",
+                "{{kelasBaruId}}",
+                "siswa"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Siswa Baru\",\n  \"nis\": \"20269001\",\n  \"timDefault\": \"C\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "if (r.data) pm.collectionVariables.set('siswaId', r.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NIS ganda (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/kelas/{{kelasBaruId}}/siswa",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kelas",
+                "{{kelasBaruId}}",
+                "siswa"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Siswa Lain\",\n  \"nis\": \"20269001\",\n  \"timDefault\": \"A\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ubah siswa",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/siswa/{{siswaId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "siswa",
+                "{{siswaId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Siswa Ubah\",\n  \"nis\": \"20269002\",\n  \"timDefault\": \"D\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bagi tim acak",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/kelas/{{kelasId}}/acak-tim",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kelas",
+                "{{kelasId}}",
+                "acak-tim"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hapus siswa",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/siswa/{{siswaId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "siswa",
+                "{{siswaId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hapus kelas",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/kelas/{{kelasBaruId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kelas",
+                "{{kelasBaruId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Sesi",
+      "item": [
+        {
+          "name": "Daftar sesi",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/sesi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sesi"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Daftar sesi terjadwal",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/sesi?status=terjadwal",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sesi"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "terjadwal"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cari sesi dari kode room",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/sesi?kodeRoom=482913",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sesi"
+              ],
+              "query": [
+                {
+                  "key": "kodeRoom",
+                  "value": "482913"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buat sesi",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sesi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sesi"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Pemanasan Bab 4\",\n  \"kuisId\": {{kuisId}},\n  \"kelasId\": 2,\n  \"template\": \"rebut_sawah\",\n  \"mode\": \"latihan\",\n  \"jumlahSoal\": 2,\n  \"jadwal\": \"2026-12-15T07:30:00\",\n  \"status\": \"terjadwal\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "if (r.data) pm.collectionVariables.set('sesiId', r.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Detail sesi",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/sesi/{{sesiId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sesi",
+                "{{sesiId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Soal sesi (smartboard)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/sesi/{{sesiId}}/soal",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sesi",
+                "{{sesiId}}",
+                "soal"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Papan Rebut Sawah",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/sesi/{{sesiId}}/petak",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sesi",
+                "{{sesiId}}",
+                "petak"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mulai sesi",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sesi/{{sesiId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sesi",
+                "{{sesiId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"berlangsung\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hapus kuis yang dipakai sesi berlangsung (409)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/kuis/{{kuisId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kuis",
+                "{{kuisId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Duplikat sesi",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/sesi/{{sesiId}}/duplikat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sesi",
+                "{{sesiId}}",
+                "duplikat"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "if (r.data) pm.collectionVariables.set('sesiDuplikatId', r.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hapus sesi duplikat",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/sesi/{{sesiDuplikatId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sesi",
+                "{{sesiDuplikatId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7. Laporan",
+      "item": [
+        {
+          "name": "Laporan kelas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/laporan/kelas/{{kelasId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "laporan",
+                "kelas",
+                "{{kelasId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Laporan kelas dengan filter",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/laporan/kelas/{{kelasId}}?kuisId=1&dari=2026-12-01&sampai=2026-12-31",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "laporan",
+                "kelas",
+                "{{kelasId}}"
+              ],
+              "query": [
+                {
+                  "key": "kuisId",
+                  "value": "1"
+                },
+                {
+                  "key": "dari",
+                  "value": "2026-12-01"
+                },
+                {
+                  "key": "sampai",
+                  "value": "2026-12-31"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "8. Mobile (siswa)",
+      "item": [
+        {
+          "name": "Masuk siswa",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/mobile/masuk",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mobile",
+                "masuk"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kodeKelas\": \"KLS-7Q2\",\n  \"nis\": \"20261040\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "if (r.data) pm.collectionVariables.set('tokenSiswa', r.data.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Masuk salah (401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/mobile/masuk",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mobile",
+                "masuk"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kodeKelas\": \"KLS-7Q2\",\n  \"nis\": \"0000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Beranda siswa",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mobile/beranda",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mobile",
+                "beranda"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenSiswa}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Gabung sesi",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/mobile/sesi/gabung",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mobile",
+                "sesi",
+                "gabung"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenSiswa}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kodeRoom\": \"482913\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Gabung sesi selesai (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/mobile/sesi/gabung",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mobile",
+                "sesi",
+                "gabung"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenSiswa}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kodeRoom\": \"731406\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Daftar latihan",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mobile/latihan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mobile",
+                "latihan"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenSiswa}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mulai latihan",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mobile/latihan/{{kuisLatihanId}}/mulai",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mobile",
+                "latihan",
+                "{{kuisLatihanId}}",
+                "mulai"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenSiswa}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "pm.test('tidak ada kunci/pembahasan', () => { const t = pm.response.text(); pm.expect(t).to.not.include('kunci'); pm.expect(t).to.not.include('pembahasan'); });",
+                  "const r = pm.response.json();",
+                  "if (r.data) pm.collectionVariables.set('percobaanId', r.data.percobaanId);",
+                  "if (r.data) { pm.collectionVariables.set('soalLatihanId', r.data.soal[0].id); pm.collectionVariables.set('opsiLatihanId', r.data.soal[0].opsi[1].id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Jawab satu soal",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/mobile/latihan/percobaan/{{percobaanId}}/jawab",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mobile",
+                "latihan",
+                "percobaan",
+                "{{percobaanId}}",
+                "jawab"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenSiswa}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"soalId\": {{soalLatihanId}},\n  \"opsiId\": {{opsiLatihanId}},\n  \"waktuMs\": 8400,\n  \"yakin\": \"yakin\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Jawab soal yang sama lagi (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/mobile/latihan/percobaan/{{percobaanId}}/jawab",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mobile",
+                "latihan",
+                "percobaan",
+                "{{percobaanId}}",
+                "jawab"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenSiswa}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"soalId\": {{soalLatihanId}},\n  \"opsiId\": {{opsiLatihanId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hasil latihan",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mobile/latihan/percobaan/{{percobaanId}}/hasil",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mobile",
+                "latihan",
+                "percobaan",
+                "{{percobaanId}}",
+                "hasil"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenSiswa}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Peringkat minggu ini",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mobile/peringkat?periode=minggu",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mobile",
+                "peringkat"
+              ],
+              "query": [
+                {
+                  "key": "periode",
+                  "value": "minggu"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenSiswa}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Peringkat bulan ini",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mobile/peringkat?periode=bulan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mobile",
+                "peringkat"
+              ],
+              "query": [
+                {
+                  "key": "periode",
+                  "value": "bulan"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenSiswa}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "9. Bersih-bersih",
+      "item": [
+        {
+          "name": "Selesaikan sesi",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/sesi/{{sesiId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sesi",
+                "{{sesiId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"selesai\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hapus sesi",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/sesi/{{sesiId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sesi",
+                "{{sesiId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hapus soal",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/soal/{{soalId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "soal",
+                "{{soalId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hapus kuis",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/kuis/{{kuisId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kuis",
+                "{{kuisId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

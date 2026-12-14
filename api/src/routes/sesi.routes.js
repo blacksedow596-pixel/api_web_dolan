@@ -1,0 +1,18 @@
+import { Router } from 'express';
+import * as sesi from '../controllers/sesi.controller.js';
+import { authGuru } from '../middleware/authGuru.js';
+import { tangkap } from '../utils/tangkap.js';
+
+const router = Router();
+
+router.use(authGuru);
+router.get('/', tangkap(sesi.daftar));
+router.post('/', tangkap(sesi.buat));
+router.get('/:id', tangkap(sesi.detail));
+router.get('/:id/soal', tangkap(sesi.soal));
+router.get('/:id/petak', tangkap(sesi.petak));
+router.put('/:id', tangkap(sesi.ubah));
+router.post('/:id/duplikat', tangkap(sesi.duplikat));
+router.delete('/:id', tangkap(sesi.hapus));
+
+export default router;
