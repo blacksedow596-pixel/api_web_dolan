@@ -1,9 +1,11 @@
 // Isi ulang data contoh DOLAN. Jalankan: npm run seed
-// Semua data lama di tabel DIHAPUS lalu diisi ulang. Skema harus sudah dibuat (schema.sql).
+// Semua data lama di tabel DIHAPUS lalu diisi ulang. Skema dibuat otomatis bila belum ada.
 import 'dotenv/config';
+import { pathToFileURL } from 'node:url';
 import bcrypt from 'bcryptjs';
 import { pool } from '../src/config/db.js';
 import { hitungPoin } from '../src/utils/poin.js';
+import { pastikanSkema } from './init.js';
 
 const TABEL = [
   'jawaban', 'latihan', 'petak_sawah', 'peserta_sesi', 'sesi_progres', 'sesi',
@@ -202,7 +204,8 @@ async function isiLatihan(siswaId, kuis, waktu) {
   await pool.query('UPDATE latihan SET skor = ?, selesai_at = ? WHERE id = ?', [skor, waktu, hasil.insertId]);
 }
 
-async function seed() {
+export async function seed() {
+  benih = 42;
   console.log('Mengosongkan tabel…');
   await kosongkanTabel();
 
@@ -256,14 +259,17 @@ async function seed() {
   console.log('  Sesi  : kode room 482913 (terjadwal), 731406 (selesai), 905217 (draf)');
 }
 
-try {
-  await seed();
-} catch (err) {
-  console.error('Seed gagal:', err.code || '', err.message);
-  if (err.code === 'ER_NO_SUCH_TABLE' || err.code === 'ER_BAD_DB_ERROR') {
-    console.error('Jalankan schema.sql terlebih dahulu: mysql -u root -p < database/schema.sql');
+const dijalankanLangsung = Boolean(process.argv[1])
+  && import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (dijalankanLangsung) {
+  try {
+    await pastikanSkema();
+    await seed();
+  } catch (err) {
+    console.error('Seed gagal:', err.code || '', err.message);
+    process.exitCode = 1;
+  } finally {
+    await pool.end();
   }
-  process.exitCode = 1;
-} finally {
-  await pool.end();
 }

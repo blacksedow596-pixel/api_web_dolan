@@ -11,22 +11,24 @@ Repositori ini berisi **API** (`api/`) dan **web** (`web/`: dashboard guru `/gur
 Butuh Node.js 20+ dan MySQL 8 / MariaDB (XAMPP).
 
 ```bash
-# 1. Database (MENGHAPUS tabel dolan yang sudah ada)
+# 1. Database (opsional: MENGHAPUS tabel dolan yang sudah ada; otomatis dibuat saat seed/dev bila belum ada)
 cd api
 # macOS/Linux/Git Bash:
 mysql -u root -p < database/schema.sql
 # Windows PowerShell (XAMPP default install path):
 cmd /c ""C:\xampp\mysql\bin\mysql.exe" -u root -p < database\schema.sql"
 
-# Jika database dolan sudah ada, jalankan migrasi progres Arena yang aman (tidak menghapus data):
+# Jika database dolan sudah ada, jalankan migrasi yang aman (tidak menghapus data):
 mysql -u root -p dolan < database/migrations/001_sesi_progres.sql
+mysql -u root -p dolan < database/migrations/002_latihan_bank_soal.sql
 # Windows PowerShell (XAMPP):
 cmd /c ""C:\xampp\mysql\bin\mysql.exe" -u root -p dolan < database\migrations\001_sesi_progres.sql"
+cmd /c ""C:\xampp\mysql\bin\mysql.exe" -u root -p dolan < database\migrations\002_latihan_bank_soal.sql"
 
 # 2. API
 cp .env.example .env        # isi DB_USER, DB_PASS, DB_PORT, JWT_SECRET
 npm install
-npm run seed                # isi ulang data contoh
+npm run seed                # isi ulang data contoh (juga otomatis jalan saat npm run dev bila tabel masih kosong)
 npm run dev                 # http://localhost:3000/api/health → "database": "ok"
 
 # 3. Web (terminal lain)
