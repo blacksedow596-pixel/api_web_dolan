@@ -219,8 +219,37 @@ export async function daftarLatihan(req, res) {
   return ok(res, await Mobile.daftarKuisLatihan(siswa));
 }
 
+export async function daftarBankSoal(req, res) {
+  const siswa = await siswaLogin(req);
+  const [paket, soal] = await Promise.all([
+    Mobile.daftarKuisLatihan(siswa),
+    Soal.daftarBankSoalUntukSiswa(siswa.guruId, { denganInfoKuis: true }),
+  ]);
+  return ok(res, { totalSoal: soal.length, paket, soal });
+}
+
+function adalahPaketBankSoal(paramId) {
+  return paramId === Mobile.BANK_SOAL_PAKET_KODE || Number(paramId) === Mobile.BANK_SOAL_PAKET_ID;
+}
+
 export async function mulaiLatihan(req, res) {
   const siswa = await siswaLogin(req);
+  if (adalahPaketBankSoal(req.params.kuisId)) {
+    const soal = await Soal.daftarBankSoalUntukSiswa(siswa.guruId); // tanpa kunci & pembahasan
+    if (soal.length === 0) return gagal(res, 'Bank Soal belum punya soal', 409);
+
+    const percobaanId = await Mobile.buatLatihan(siswa.id, null, {
+      id: Mobile.BANK_SOAL_PAKET_KODE,
+      judul: Mobile.BANK_SOAL_PAKET_JUDUL,
+    });
+    return ok(res, {
+      percobaanId,
+      kuisId: Mobile.BANK_SOAL_PAKET_ID,
+      kuisJudul: Mobile.BANK_SOAL_PAKET_JUDUL,
+      soal,
+    }, 'Latihan dimulai', 201);
+  }
+
   const kuisId = ambilId(req.params.kuisId, 'ID kuis');
   const kuis = await Mobile.kuisBolehDiakses(kuisId, siswa);
   if (!kuis) return gagal(res, 'Kuis tidak ditemukan atau belum tersedia untuk kelas Anda', 404);
@@ -237,7 +266,11 @@ export async function jawabLatihan(req, res) {
   if (latihan.selesaiAt) return gagal(res, 'Percobaan ini sudah selesai', 409);
 
   const soalId = ambilId(req.body.soalId, 'ID soal');
-  const soal = await Mobile.soalUntukDiperiksa(soalId, latihan.kuisId);
+  const modeBankSoal = latihan.paketId === Mobile.BANK_SOAL_PAKET_KODE;
+  const siswa = modeBankSoal ? await siswaLogin(req) : null;
+  const soal = modeBankSoal
+    ? await Mobile.soalUntukDiperiksaBankSoal(soalId, siswa.guruId)
+    : await Mobile.soalUntukDiperiksa(soalId, latihan.kuisId);
   if (!soal) return gagal(res, 'Soal tidak termasuk dalam latihan ini', 400);
   if (await Mobile.sudahDijawab(latihan.id, soalId)) {
     return gagal(res, 'Soal ini sudah dijawab', 409);
@@ -272,7 +305,7 @@ export async function jawabLatihan(req, res) {
 
   // Percobaan otomatis selesai setelah soal terakhir dijawab.
   const [semuaSoal, semuaJawaban] = await Promise.all([
-    Mobile.idSoalKuis(latihan.kuisId),
+    modeBankSoal ? Mobile.idSoalBankSoal(siswa.guruId) : Mobile.idSoalKuis(latihan.kuisId),
     Mobile.jawabanLatihan(latihan.id),
   ]);
   const selesai = semuaJawaban.length >= semuaSoal.length;
@@ -282,7 +315,7 @@ export async function jawabLatihan(req, res) {
   const kunci = soal.opsi.filter((o) => o.kunci);
   return ok(res, {
     benar,
-    kunciHuruf: soal.tipe === 'isian' ? null : kunci[0].huruf,
+    kunciHuruf: soal.tipe === 'isian' ? null : kunci[0]?.huruf ?? null,
     kunciTeks: kunci.map((o) => o.teks).join(' / '),
     pembahasan: soal.pembahasan,
     poin: hitungPoin(benar, waktuMs, soal.durasiDetik),
@@ -292,8 +325,10 @@ export async function jawabLatihan(req, res) {
 
 export async function hasilLatihan(req, res) {
   const latihan = await latihanMilikSiswa(req);
+  const modeBankSoal = latihan.paketId === Mobile.BANK_SOAL_PAKET_KODE;
+  const siswa = modeBankSoal ? await siswaLogin(req) : null;
   const [daftarSoal, jawaban] = await Promise.all([
-    Mobile.idSoalKuis(latihan.kuisId),
+    modeBankSoal ? Mobile.idSoalBankSoal(siswa.guruId) : Mobile.idSoalKuis(latihan.kuisId),
     Mobile.jawabanLatihan(latihan.id),
   ]);
 

@@ -45,6 +45,26 @@ export async function daftarByKuis(kuisId, batas = null) {
   return baris.map((b) => ({ ...soalKeJson(b), opsi: opsi.get(b.id) || [] }));
 }
 
+function soalSiswaKeJson(baris, opsiMap, denganInfoKuis = false) {
+  const dasar = {
+    id: baris.id,
+    tipe: baris.tipe,
+    teks: baris.teks,
+    bloom: baris.bloom,
+    durasiDetik: baris.durasi_detik,
+    opsi: baris.tipe === 'isian' ? [] : opsiMap.get(baris.id) || [],
+  };
+  if (!denganInfoKuis) return dasar;
+  return {
+    ...dasar,
+    kuisId: baris.kuis_id,
+    kuisJudul: baris.kuis_judul,
+    mapel: baris.mapel,
+    bab: baris.bab,
+    kesulitan: baris.kesulitan,
+  };
+}
+
 // Untuk siswa: TANPA kunci dan pembahasan. Soal isian tidak mengirim opsi,
 // karena opsi soal isian berisi jawaban yang benar.
 export async function daftarUntukSiswa(kuisId, batas = null) {
@@ -56,14 +76,22 @@ export async function daftarUntukSiswa(kuisId, batas = null) {
   }
   const [baris] = await pool.query(sql, params);
   const opsi = await ambilOpsi(baris.map((b) => b.id), false);
-  return baris.map((b) => ({
-    id: b.id,
-    tipe: b.tipe,
-    teks: b.teks,
-    bloom: b.bloom,
-    durasiDetik: b.durasi_detik,
-    opsi: b.tipe === 'isian' ? [] : opsi.get(b.id) || [],
-  }));
+  return baris.map((b) => soalSiswaKeJson(b, opsi));
+}
+
+// Semua soal di Bank Soal milik guru siswa: TANPA kunci dan pembahasan.
+export async function daftarBankSoalUntukSiswa(guruId, { denganInfoKuis = false } = {}) {
+  const [baris] = await pool.query(
+    `SELECT s.id, s.kuis_id, s.tipe, s.teks, s.bloom, s.kesulitan, s.durasi_detik,
+            k.judul AS kuis_judul, k.mapel, k.bab
+       FROM soal s
+       JOIN kuis k ON k.id = s.kuis_id
+      WHERE k.guru_id = ?
+      ORDER BY s.id`,
+    [guruId]
+  );
+  const opsi = await ambilOpsi(baris.map((b) => b.id), false);
+  return baris.map((b) => soalSiswaKeJson(b, opsi, denganInfoKuis));
 }
 
 export async function cariById(id) {

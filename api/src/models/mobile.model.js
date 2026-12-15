@@ -1,5 +1,9 @@
 import { pool } from '../config/db.js';
 
+export const BANK_SOAL_PAKET_ID = 1000000;
+export const BANK_SOAL_PAKET_KODE = 'bank-soal';
+export const BANK_SOAL_PAKET_JUDUL = 'Semua Soal · Bank Soal';
+
 function siswaKeJson(baris) {
   return {
     id: baris.id,
@@ -104,8 +108,8 @@ export async function statistik(siswaId) {
 
 export async function latihanTerakhir(siswaId, batas = 3) {
   const [baris] = await pool.query(
-    `SELECT l.id, l.kuis_id, k.judul, l.skor, l.mulai_at, l.selesai_at
-       FROM latihan l JOIN kuis k ON k.id = l.kuis_id
+    `SELECT l.id, l.kuis_id, l.paket_id, COALESCE(k.judul, l.paket_judul) AS judul, l.skor, l.mulai_at, l.selesai_at
+       FROM latihan l LEFT JOIN kuis k ON k.id = l.kuis_id
       WHERE l.siswa_id = ?
       ORDER BY l.mulai_at DESC, l.id DESC
       LIMIT ?`,
@@ -113,7 +117,7 @@ export async function latihanTerakhir(siswaId, batas = 3) {
   );
   return baris.map((b) => ({
     percobaanId: b.id,
-    kuisId: b.kuis_id,
+    kuisId: b.kuis_id ?? (b.paket_id === BANK_SOAL_PAKET_KODE ? BANK_SOAL_PAKET_ID : null),
     kuisJudul: b.judul,
     skor: b.skor,
     mulaiAt: b.mulai_at,
@@ -195,25 +199,22 @@ export async function terdaftarDiSesi(sesiId, siswaId) {
 
 // ---------- Latihan ----------
 
-// Kuis boleh dipakai latihan bila: milik guru kelas siswa, berstatus siap, dan
-// kelas_sasaran kosong / sama dengan nama kelas / awalan tingkat ("XI" cocok untuk "XI IPA 2").
-const SYARAT_KUIS_SISWA = `k.guru_id = ? AND k.status = 'siap'
-  AND (k.kelas_sasaran IS NULL OR k.kelas_sasaran = '' OR k.kelas_sasaran = ?
-       OR ? LIKE CONCAT(k.kelas_sasaran, ' %'))`;
-
+// Semua kuis/paket Bank Soal milik guru kelas siswa yang memiliki minimal 1 soal
+// (termasuk draf maupun lintas kelas sasaran) + 1 paket gabungan seluruh Bank Soal.
 export async function daftarKuisLatihan(siswa) {
   const [baris] = await pool.query(
     `SELECT k.id, k.judul, k.mapel, k.bab, k.kelas_sasaran, COUNT(s.id) AS jumlah_soal,
             (SELECT l.skor FROM latihan l
               WHERE l.kuis_id = k.id AND l.siswa_id = ? AND l.selesai_at IS NOT NULL
-              ORDER BY l.selesai_at DESC LIMIT 1) AS skor_terakhir
+              ORDER BY l.selesai_at DESC, l.id DESC LIMIT 1) AS skor_terakhir
        FROM kuis k JOIN soal s ON s.kuis_id = k.id
-      WHERE ${SYARAT_KUIS_SISWA}
+      WHERE k.guru_id = ?
       GROUP BY k.id
       ORDER BY k.created_at DESC, k.id DESC`,
-    [siswa.id, siswa.guruId, siswa.kelas, siswa.kelas]
+    [siswa.id, siswa.guruId]
   );
-  return baris.map((b) => ({
+
+  const daftar = baris.map((b) => ({
     id: b.id,
     judul: b.judul,
     mapel: b.mapel,
@@ -222,27 +223,50 @@ export async function daftarKuisLatihan(siswa) {
     jumlahSoal: Number(b.jumlah_soal),
     skorTerakhir: b.skor_terakhir,
   }));
+
+  const totalSoal = daftar.reduce((total, item) => total + item.jumlahSoal, 0);
+  if (totalSoal > 0) {
+    const [terakhirBank] = await pool.query(
+      `SELECT l.skor FROM latihan l
+        WHERE l.siswa_id = ? AND l.paket_id = ? AND l.selesai_at IS NOT NULL
+        ORDER BY l.selesai_at DESC, l.id DESC LIMIT 1`,
+      [siswa.id, BANK_SOAL_PAKET_KODE]
+    );
+    daftar.push({
+      id: BANK_SOAL_PAKET_ID,
+      judul: BANK_SOAL_PAKET_JUDUL,
+      mapel: 'Semua Mapel',
+      bab: 'Bank Soal',
+      kelasSasaran: null,
+      jumlahSoal: totalSoal,
+      skorTerakhir: terakhirBank.length ? terakhirBank[0].skor : null,
+    });
+  }
+
+  return daftar;
 }
 
 export async function kuisBolehDiakses(kuisId, siswa) {
   const [baris] = await pool.query(
-    `SELECT k.id, k.judul FROM kuis k WHERE k.id = ? AND ${SYARAT_KUIS_SISWA}`,
-    [kuisId, siswa.guruId, siswa.kelas, siswa.kelas]
+    'SELECT k.id, k.judul FROM kuis k WHERE k.id = ? AND k.guru_id = ?',
+    [kuisId, siswa.guruId]
   );
   return baris.length ? baris[0] : null;
 }
 
-export async function buatLatihan(siswaId, kuisId) {
+export async function buatLatihan(siswaId, kuisId, paket = null) {
   const [hasil] = await pool.query(
-    'INSERT INTO latihan (siswa_id, kuis_id) VALUES (?, ?)',
-    [siswaId, kuisId]
+    'INSERT INTO latihan (siswa_id, kuis_id, paket_id, paket_judul) VALUES (?, ?, ?, ?)',
+    [siswaId, kuisId, paket?.id ?? null, paket?.judul ?? null]
   );
   return hasil.insertId;
 }
 
 export async function cariLatihan(id) {
   const [baris] = await pool.query(
-    `SELECT l.*, k.judul AS kuis_judul FROM latihan l JOIN kuis k ON k.id = l.kuis_id WHERE l.id = ?`,
+    `SELECT l.*, COALESCE(k.judul, l.paket_judul) AS kuis_judul
+       FROM latihan l LEFT JOIN kuis k ON k.id = l.kuis_id
+      WHERE l.id = ?`,
     [id]
   );
   if (baris.length === 0) return null;
@@ -250,7 +274,8 @@ export async function cariLatihan(id) {
   return {
     id: b.id,
     siswaId: b.siswa_id,
-    kuisId: b.kuis_id,
+    kuisId: b.kuis_id ?? (b.paket_id === BANK_SOAL_PAKET_KODE ? BANK_SOAL_PAKET_ID : null),
+    paketId: b.paket_id ?? null,
     kuisJudul: b.kuis_judul,
     skor: b.skor,
     mulaiAt: b.mulai_at,
@@ -259,15 +284,12 @@ export async function cariLatihan(id) {
 }
 
 // Soal + semua opsi (dengan kunci) untuk MEMERIKSA jawaban di server. Tidak dikirim ke klien.
-export async function soalUntukDiperiksa(soalId, kuisId) {
-  const [soal] = await pool.query(
-    'SELECT id, tipe, durasi_detik, pembahasan FROM soal WHERE id = ? AND kuis_id = ?',
-    [soalId, kuisId]
-  );
+async function ambilDetailSoalUntukDiperiksa(sql, params) {
+  const [soal] = await pool.query(sql, params);
   if (soal.length === 0) return null;
   const [opsi] = await pool.query(
     'SELECT id, huruf, teks, is_kunci FROM opsi WHERE soal_id = ? ORDER BY huruf',
-    [soalId]
+    [soal[0].id]
   );
   return {
     id: soal[0].id,
@@ -276,6 +298,22 @@ export async function soalUntukDiperiksa(soalId, kuisId) {
     pembahasan: soal[0].pembahasan,
     opsi: opsi.map((o) => ({ id: o.id, huruf: o.huruf, teks: o.teks, kunci: Boolean(o.is_kunci) })),
   };
+}
+
+export async function soalUntukDiperiksa(soalId, kuisId) {
+  return ambilDetailSoalUntukDiperiksa(
+    'SELECT id, tipe, durasi_detik, pembahasan FROM soal WHERE id = ? AND kuis_id = ?',
+    [soalId, kuisId]
+  );
+}
+
+export async function soalUntukDiperiksaBankSoal(soalId, guruId) {
+  return ambilDetailSoalUntukDiperiksa(
+    `SELECT s.id, s.tipe, s.durasi_detik, s.pembahasan
+       FROM soal s JOIN kuis k ON k.id = s.kuis_id
+      WHERE s.id = ? AND k.guru_id = ?`,
+    [soalId, guruId]
+  );
 }
 
 export async function sudahDijawab(latihanId, soalId) {
@@ -320,6 +358,17 @@ export async function idSoalKuis(kuisId, batas = null) {
     params.push(batas);
   }
   const [baris] = await pool.query(sql, params);
+  return baris.map((b) => ({ id: b.id, bloom: b.bloom }));
+}
+
+export async function idSoalBankSoal(guruId) {
+  const [baris] = await pool.query(
+    `SELECT s.id, s.bloom
+       FROM soal s JOIN kuis k ON k.id = s.kuis_id
+      WHERE k.guru_id = ?
+      ORDER BY s.id`,
+    [guruId]
+  );
   return baris.map((b) => ({ id: b.id, bloom: b.bloom }));
 }
 

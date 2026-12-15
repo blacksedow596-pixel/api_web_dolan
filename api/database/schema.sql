@@ -149,7 +149,9 @@ CREATE TABLE petak_sawah (
 CREATE TABLE latihan (
   id INT AUTO_INCREMENT PRIMARY KEY,
   siswa_id INT NOT NULL,
-  kuis_id INT NOT NULL,
+  kuis_id INT NULL,
+  paket_id VARCHAR(64) NULL,
+  paket_judul VARCHAR(150) NULL,
   skor INT,
   mulai_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   selesai_at DATETIME,

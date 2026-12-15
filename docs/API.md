@@ -110,7 +110,8 @@ Bila `waktuMs` tidak dikirim, jawaban benar bernilai 10.
 | GET | [`/mobile/beranda`](#get-mobileberanda) | 🔑 | Beranda siswa |
 | POST | [`/mobile/sesi/gabung`](#post-mobilesesigabung) | 🔑 | Gabung sesi |
 | POST | [`/mobile/sesi/:id/jawab`](#post-mobilesesiidjawab) | 🔑 | Jawab soal sesi |
-| GET | [`/mobile/latihan`](#get-mobilelatihan) | 🔑 | Daftar kuis latihan |
+| GET | [`/mobile/latihan`](#get-mobilelatihan) | 🔑 | Daftar kuis & paket Bank Soal |
+| GET | [`/mobile/bank-soal`](#get-mobilebank-soal) | 🔑 | Daftar paket & soal Bank Soal (tanpa kunci) |
 | POST | [`/mobile/latihan/:kuisId/mulai`](#post-mobilelatihankuisidmulai) | 🔑 | Mulai latihan |
 | POST | [`/mobile/latihan/percobaan/:id/jawab`](#post-mobilelatihanpercobaanidjawab) | 🔑 | Kirim jawaban |
 | GET | [`/mobile/latihan/percobaan/:id/hasil`](#get-mobilelatihanpercobaanidhasil) | 🔑 | Hasil latihan |
@@ -844,17 +845,46 @@ kali untuk setiap soal.
 
 ### GET `/mobile/latihan` 🔑
 
-Kuis berstatus `siap` milik guru kelas siswa, yang punya minimal 1 soal, dan `kelasSasaran`-nya kosong, sama dengan nama kelas, atau merupakan awalan tingkat kelas (`"XI"` cocok untuk `"XI IPA 2"`, tetapi tidak untuk `"XII IPA 1"`). `skorTerakhir` = skor percobaan selesai terakhir, atau `null`.
+Semua kuis/paket di Bank Soal milik guru kelas siswa yang memiliki minimal 1 soal (baik `siap` maupun `draf`, semua kelas sasaran), ditambah paket otomatis `Semua Soal · Bank Soal` (`id: 1000000`) yang menggabungkan seluruh soal Bank Soal. `skorTerakhir` = skor percobaan selesai terakhir, atau `null`.
 
 ```json
 // 200
-{ "data": [ { "id": 1, "judul": "Bab 3 · Barisan dan deret", "mapel": "Matematika", "bab": "Bab 3",
-              "kelasSasaran": "XI", "jumlahSoal": 6, "skorTerakhir": 60 } ], "pesan": "OK" }
+{
+  "data": [
+    { "id": 1, "judul": "Bab 3 · Barisan dan deret", "mapel": "Matematika", "bab": "Bab 3",
+      "kelasSasaran": "XI", "jumlahSoal": 6, "skorTerakhir": 60 },
+    { "id": 1000000, "judul": "Semua Soal · Bank Soal", "mapel": "Semua Mapel", "bab": "Bank Soal",
+      "kelasSasaran": null, "jumlahSoal": 12, "skorTerakhir": null }
+  ],
+  "pesan": "OK"
+}
+```
+
+### GET `/mobile/bank-soal` 🔑
+
+Mengembalikan daftar paket (`paket`) dan seluruh soal aktif (`soal`) di Bank Soal milik guru kelas siswa **tanpa kunci jawaban dan pembahasan** (untuk soal `isian`, `opsi` selalu `[]`).
+
+```json
+// 200
+{
+  "data": {
+    "totalSoal": 12,
+    "paket": [ ... ],
+    "soal": [
+      {
+        "id": 1, "kuisId": 1, "kuisJudul": "Bab 3 · Barisan dan deret", "mapel": "Matematika", "bab": "Bab 3",
+        "tipe": "pilihan_ganda", "teks": "...", "bloom": "C3", "kesulitan": "sedang", "durasiDetik": 30,
+        "opsi": [ { "id": 1, "huruf": "A", "teks": "23" } ]
+      }
+    ]
+  },
+  "pesan": "OK"
+}
 ```
 
 ### POST `/mobile/latihan/:kuisId/mulai` 🔑
 
-Membuat percobaan baru dan mengembalikan semua soal **tanpa kunci dan pembahasan**.
+Menerima ID kuis atau `1000000` / `bank-soal` untuk mengerjakan seluruh Bank Soal. Membuat percobaan baru dan mengembalikan semua soal **tanpa kunci dan pembahasan**.
 
 ```json
 // 201
